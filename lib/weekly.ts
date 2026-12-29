@@ -184,7 +184,9 @@ export function currentDraft(data: AppData, now: Date = new Date()): { start: st
   const tz = emailSettingsOf(data).timeZone;
   const start = lastFullWeekStart(nowIn(tz, now).date);
   const sent = !!savedReport(data, start)?.sentAt;
-  return { start, waiting: !sent && isReady(start, tz, now) };
+  // Nothing logged that week: nothing to send, so no reminder.
+  const empty = buildWeek(data, start).jobs.length === 0;
+  return { start, waiting: !sent && !empty && isReady(start, tz, now) };
 }
 
 /** A mailto: link that opens the phone's email app (Gmail on most Android phones) ready to send. */

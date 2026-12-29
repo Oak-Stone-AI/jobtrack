@@ -24,6 +24,7 @@ import {
 import { OwnersOnly } from "@/components/AppShell";
 import { Button, Card, Field, inputClass, Loading, PageTitle, SectionLabel, Sheet } from "@/components/ui";
 import { ChevronLeftIcon, ChevronRightIcon, MailIcon, SettingsIcon } from "@/components/icons";
+import { disablePush, enablePush, pushStatus, sendTestPush, type PushStatus } from "@/lib/push";
 
 function guard(fn: () => void): boolean {
   try {
@@ -92,6 +93,8 @@ export default function EmailPage() {
         </button>
       </div>
 
+      <ReminderCard />
+
       <Draft key={start} data={data} w={w} settings={settings} firstName={firstName} onOpenSettings={() => setSettingsOpen(true)} />
 
       <Sheet open={settingsOpen} title="Weekly email settings" onClose={() => setSettingsOpen(false)}>
@@ -119,6 +122,9 @@ function StatusPill({ data, start, thisWeek }: { data: AppData; start: string; t
     tone = "bg-emerald-50 text-emerald-800 ring-emerald-200";
   } else if (start >= thisWeek) {
     text = "This week so far";
+    tone = "bg-slate-100 text-slate-700 ring-slate-200";
+  } else if (isReady(start, tz) && buildWeek(data, start).jobs.length === 0) {
+    text = "Nothing logged this week";
     tone = "bg-slate-100 text-slate-700 ring-slate-200";
   } else if (isReady(start, tz)) {
     text = "● Ready to send";
@@ -383,5 +389,77 @@ function SettingsForm({ initial, onSave }: { initial: EmailSettings; onSave: (s:
       </Field>
       <Button type="submit">Save settings</Button>
     </form>
+  );
+}
+
+function ReminderCard() {
+  const [status, setStatus] = useState<PushStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    pushStatus().then(setStatus, () => setStatus("unsupported"));
+  }, []);
+  if (!status || status === "unsupported") return null;
+
+  async function run(fn: () => Promise<void>) {
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      toast(e instanceof StoreError ? e.message : "That didn’t work. Try again.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="mb-4 flex flex-col gap-3" data-testid="reminder-card">
+      <div className="flex items-start gap-3">
+        <span aria-hidden="true" className="text-2xl leading-none">🔔</span>
+        <div className="min-w-0 flex-1">
+          <div className="font-bold">
+            {status === "on" ? "Saturday reminder is on" : status === "blocked" ? "Notifications are blocked" : "Get a reminder on this phone"}
+          </div>
+          <p className="text-sm text-muted">
+            {status === "on" && `A notification Saturday at ${READY_HOUR} AM when the weekly email is ready.`}
+            {status === "off" && `A notification Saturday at ${READY_HOUR} AM so you don’t forget to send it.`}
+            {status === "blocked" && "Notifications are blocked for JobTrack. In Chrome, tap the icon left of the web address, then Permissions → Notifications → Allow. Then reload."}
+            {status === "needs-install" && "On iPhone, first add JobTrack to your Home Screen: tap Share, then Add to Home Screen. Open it from there and turn this on."}
+          </p>
+        </div>
+      </div>
+      {status === "off" && (
+        <Button
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              const next = await enablePush();
+              setStatus(next);
+              if (next === "on") toast("Reminders on for this phone");
+            })
+          }
+        >
+          {busy ? "Turning on…" : "Turn on reminders"}
+        </Button>
+      )}
+      {status === "on" && (
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await sendTestPush();
+                toast("Test sent. Check your notifications.");
+              })
+            }
+          >
+            Send a test
+          </Button>
+          <Button variant="ghost" disabled={busy} onClick={() => run(async () => setStatus(await disablePush()))}>
+            Turn off
+          </Button>
+        </div>
+      )}
+    </Card>
   );
 }

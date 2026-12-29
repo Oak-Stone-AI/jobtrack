@@ -19,7 +19,15 @@ const DEMO_CREDS = { email: "owner@riveraplumbing.com", password: "demo1234" };
 export const DEMO_LOGIN: { email: string; password: string } | null = DEMO_CREDS;
 
 /** What this backend supports; the UI hides the rest. */
-export const features = { demoLogin: true, loginLink: false, team: false };
+export const features = { demoLogin: true, loginLink: false, team: false, push: false };
+
+export async function savePushSubscription(_sub: PushSubscriptionJSON): Promise<void> {
+  throw new StoreError("This needs the online version of JobTrack.");
+}
+export async function removePushSubscription(_endpoint: string): Promise<void> {}
+export async function accessToken(): Promise<string | null> {
+  return null;
+}
 
 import { StoreError } from "./errors";
 export { StoreError };

@@ -23,7 +23,7 @@ import { StoreError } from "./errors";
 export { StoreError };
 
 export const DEMO_LOGIN: { email: string; password: string } | null = null;
-export const features = { demoLogin: false, loginLink: true, team: true };
+export const features = { demoLogin: false, loginLink: true, team: true, push: !!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY };
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
@@ -815,7 +815,36 @@ export async function updatePassword(password: string): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
+  // Stop Saturday reminders on this phone for this person.
+  try {
+    const sub = await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription();
+    if (sub) {
+      await sb().from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+      await sub.unsubscribe();
+    }
+  } catch {
+    /* not critical */
+  }
   await sb().auth.signOut();
+}
+
+// ---------- phone reminders (Web Push) ----------
+
+/** Saves this phone's push subscription for the signed-in person. */
+export async function savePushSubscription(sub: PushSubscriptionJSON): Promise<void> {
+  if (!sub.endpoint || !sub.keys?.p256dh || !sub.keys?.auth) throw new StoreError("This phone didn’t give a usable notification address.");
+  const c = sb();
+  await q(c.from("push_subscriptions").delete().eq("endpoint", sub.endpoint));
+  await q(c.from("push_subscriptions").insert({ endpoint: sub.endpoint, company_id: companyId, p256dh: sub.keys.p256dh, auth: sub.keys.auth }));
+}
+
+export async function removePushSubscription(endpoint: string): Promise<void> {
+  await q(sb().from("push_subscriptions").delete().eq("endpoint", endpoint));
+}
+
+/** The signed-in person's access token, for calling the app's own server routes. */
+export async function accessToken(): Promise<string | null> {
+  return (await sb().auth.getSession()).data.session?.access_token ?? null;
 }
 
 // ---------- team (owners) ----------

@@ -54,4 +54,7 @@ export const {
   addCategory,
   renameCategory,
   resetDemoData,
+  savePushSubscription,
+  removePushSubscription,
+  accessToken,
 } = b;
