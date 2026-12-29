@@ -13,7 +13,9 @@ export async function compressImage(file: File, maxSide = 1600, quality = 0.8): 
   ctx.fillRect(0, 0, w, h);
   ctx.drawImage(bitmap, 0, 0, w, h);
   if ("close" in bitmap && typeof bitmap.close === "function") bitmap.close();
-  return canvas.toDataURL("image/jpeg", quality);
+  const url = canvas.toDataURL("image/jpeg", quality);
+  canvas.width = canvas.height = 0; // free canvas memory now (helps low-memory phones)
+  return url;
 }
 
 /** Shrinks an image (e.g. a logo) to fit maxSide, keeping transparency. Returns a PNG data URL. */

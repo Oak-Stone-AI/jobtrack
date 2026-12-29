@@ -11,6 +11,7 @@ import type { ScanResult } from "@/lib/types";
 import { TRUCK_CATEGORIES } from "@/lib/types";
 import { ReceiptForm, type ReceiptInput } from "@/components/ReceiptForm";
 import { OwnersOnly } from "@/components/AppShell";
+import { CameraCapture } from "@/components/CameraCapture";
 import { Button, IconTile, Loading, PageTitle } from "@/components/ui";
 import { CameraIcon, CheckCircleIcon, ChevronRightIcon, ImageIcon, KeyboardIcon, SparkleIcon } from "@/components/icons";
 
@@ -37,6 +38,7 @@ function AddReceipt() {
   const [notice, setNotice] = useState<string | null>(null);
   const [formKey, setFormKey] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
 
   if (!data) return <Loading />;
   if (data.role === "worker") return <OwnersOnly what="add receipts" />;
@@ -55,6 +57,13 @@ function AddReceipt() {
       setNotice("Couldn’t open that photo. Try another one, or take a new picture.");
       return;
     }
+    await handleImage(forApi);
+  }
+
+  /** forApi: JPEG data URL, longest side ≤1600 (from the in-app camera or a compressed file). */
+  async function handleImage(forApi: string) {
+    setNotice(null);
+    setStep("scanning");
     setPreview(forApi);
     // Smaller copy for on-device storage so localStorage doesn't fill up.
     const stored = await shrinkDataUrl(forApi, 1000, 0.6).catch(() => forApi);
@@ -135,12 +144,25 @@ function AddReceipt() {
         onChange={(e) => handleFile(e.target.files?.[0])}
       />
 
+      <CameraCapture
+        open={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onPhoto={(url) => {
+          setCameraOpen(false);
+          handleImage(url);
+        }}
+        onFallback={() => {
+          setCameraOpen(false);
+          cameraRef.current?.click();
+        }}
+      />
+
       {step === "pick" && (
         <div className="flex flex-col gap-3">
           {notice && <p className="rounded-xl bg-amber-50 p-3 text-[15px] font-semibold text-amber-900 ring-1 ring-amber-200">{notice}</p>}
           <button
             type="button"
-            onClick={() => cameraRef.current?.click()}
+            onClick={() => setCameraOpen(true)}
             className="flex min-h-[152px] flex-col items-center justify-center gap-3 rounded-3xl bg-brand p-5 text-on-brand shadow-lg shadow-brand/20 transition active:scale-[.99] active:bg-brand-dark"
           >
             <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/30">
