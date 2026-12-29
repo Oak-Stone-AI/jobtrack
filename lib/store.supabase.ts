@@ -11,7 +11,8 @@
  * (see supabase/migrations), not by this file.
  */
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
-import type { Account, AppData, HourEntry, Job, Receipt, Settings, TeamInvite, TeamMember, Worker } from "./types";
+import type { Account, AppData, EmailSettings, HourEntry, Job, Receipt, Settings, TeamInvite, TeamMember, WeeklyReport, Worker } from "./types";
+import { DEFAULT_EMAIL_SETTINGS } from "./types";
 import { DEFAULT_APPEARANCE, DEFAULT_CATEGORIES } from "./types";
 import { buildSeed } from "./seed";
 import { round2 } from "./format";
@@ -159,7 +160,7 @@ async function loadAll(user: User, quiet = false) {
     companyId = str(m.company_id);
     const owner = m.role === "owner";
     const company = (await must(c.from("companies").select("*").eq("id", companyId).single())) as Row;
-    const [jobs, prices, workers, receipts, hours, members, invites] = await Promise.all([
+    const [jobs, prices, workers, receipts, hours, members, invites, emailRows, reportRows] = await Promise.all([
       must(c.from("jobs").select("*").eq("company_id", companyId).order("created_at", { ascending: false })),
       owner ? must(c.from("job_prices").select("*").eq("company_id", companyId)) : none.then((r) => r.data),
       must(c.from("workers").select("*").eq("company_id", companyId).order("created_at")),
@@ -167,6 +168,8 @@ async function loadAll(user: User, quiet = false) {
       must(c.from("hours").select("*").eq("company_id", companyId)),
       owner ? must(c.from("members").select("*").eq("company_id", companyId)) : none.then((r) => r.data),
       owner ? must(c.from("invites").select("*").eq("company_id", companyId)) : none.then((r) => r.data),
+      owner ? must(c.from("email_settings").select("*").eq("company_id", companyId)) : none.then((r) => r.data),
+      owner ? must(c.from("weekly_reports").select("*").eq("company_id", companyId)) : none.then((r) => r.data),
     ]);
 
     // Short-lived links for receipt photos (the bucket is private).
@@ -203,6 +206,7 @@ async function loadAll(user: User, quiet = false) {
             invites: (invites as Row[]).map(toInvite),
           }
         : undefined,
+      email: owner ? toEmail((emailRows as Row[])[0], reportRows as Row[]) : undefined,
     };
     session = {
       id: user.id,
@@ -224,6 +228,23 @@ async function loadAll(user: User, quiet = false) {
 /** Refresh from the server in the background, keeping the current screen. */
 function reload() {
   if (currentUser) void loadAll(currentUser, true);
+}
+
+function toEmail(row: Row | undefined, reports: Row[]): AppData["email"] {
+  return {
+    settings: {
+      to: str(row?.send_to),
+      message: (row?.message as string) || DEFAULT_EMAIL_SETTINGS.message,
+      timeZone: str(row?.time_zone) || DEFAULT_EMAIL_SETTINGS.timeZone,
+    },
+    reports: reports.map((r) => ({
+      weekStart: str(r.week_start),
+      to: (r.send_to as string) ?? undefined,
+      subject: (r.subject as string) ?? undefined,
+      body: (r.body as string) ?? undefined,
+      sentAt: (r.sent_at as string) ?? null,
+    })),
+  };
 }
 
 const toJob = (priceOf: Map<string, number>) => (r: Row): Job => ({
@@ -563,6 +584,54 @@ export function updateSettings(patch: Partial<Settings>) {
     session = { ...session, companyName: patch.companyName };
     emitSession();
   }
+}
+
+// ---------- weekly email ----------
+
+export function updateEmailSettings(patch: Partial<EmailSettings>) {
+  const next = { ...DEFAULT_EMAIL_SETTINGS, ...data?.email?.settings, ...patch };
+  mutate(
+    (d) => ({ ...d, email: { reports: d.email?.reports ?? [], settings: next } }),
+    async (c) => {
+      await q(
+        c.from("email_settings").upsert({
+          company_id: companyId,
+          send_to: next.to,
+          message: next.message,
+          time_zone: next.timeZone,
+          updated_at: new Date().toISOString(),
+        }),
+      );
+    },
+  );
+}
+
+/** Saves edits to one week's draft (or marks it sent). */
+export function saveWeeklyReport(weekStart: string, patch: Partial<Omit<WeeklyReport, "weekStart">>) {
+  const current = data?.email?.reports.find((r) => r.weekStart === weekStart) ?? { weekStart };
+  const merged: WeeklyReport = { ...current, ...patch };
+  mutate(
+    (d) => ({
+      ...d,
+      email: {
+        settings: d.email?.settings ?? { ...DEFAULT_EMAIL_SETTINGS },
+        reports: [merged, ...(d.email?.reports ?? []).filter((r) => r.weekStart !== weekStart)],
+      },
+    }),
+    async (c) => {
+      await q(
+        c.from("weekly_reports").upsert({
+          company_id: companyId,
+          week_start: weekStart,
+          send_to: merged.to ?? null,
+          subject: merged.subject ?? null,
+          body: merged.body ?? null,
+          sent_at: merged.sentAt ?? null,
+          updated_at: new Date().toISOString(),
+        }),
+      );
+    },
+  );
 }
 
 // ---------- company logo (public "logos" bucket, one folder per company) ----------

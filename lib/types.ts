@@ -132,7 +132,35 @@ export interface AppData {
   myWorkerId?: string | null;
   /** Owners only (online version): people with logins and pending invites. */
   team?: { members: TeamMember[]; invites: TeamInvite[] };
+  /** Owners only: the weekly email's settings and each week's edited draft. */
+  email?: { settings: EmailSettings; reports: WeeklyReport[] };
 }
+
+export interface EmailSettings {
+  /** Who gets the weekly email. One or more addresses, comma-separated. */
+  to: string;
+  /** The email template. {week}, {report} (hours and receipts by job) and {name} get filled in. */
+  message: string;
+  /** IANA time zone, e.g. America/Denver. Decides when the week ends and Saturday 8 AM. */
+  timeZone: string;
+}
+
+export interface WeeklyReport {
+  /** The Saturday the week starts on (YYYY-MM-DD). */
+  weekStart: string;
+  to?: string;
+  subject?: string;
+  /** The whole email text, once the owner has edited it. Until then it's built fresh from the data. */
+  body?: string;
+  /** When the owner opened it in their email app to send. */
+  sentAt?: string | null;
+}
+
+export const DEFAULT_EMAIL_SETTINGS: EmailSettings = {
+  to: "",
+  message: "Hi,\n\nHere are my hours and receipts for {week}, by job. Receipt photos are in the attached PDF.\n\n{report}\n\nThanks,\n{name}",
+  timeZone: "America/Denver",
+};
 
 /** Shape returned by /api/scan-receipt. */
 export interface ScanResult {

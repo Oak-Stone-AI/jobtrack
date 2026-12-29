@@ -5,7 +5,8 @@
  * Accounts and data live in the browser's localStorage. lib/store.supabase.ts
  * exports the same functions backed by the real database.
  */
-import type { Account, AppData, HourEntry, Job, Receipt, Settings, Worker } from "./types";
+import type { Account, AppData, EmailSettings, HourEntry, Job, Receipt, Settings, WeeklyReport, Worker } from "./types";
+import { DEFAULT_EMAIL_SETTINGS } from "./types";
 import { DEFAULT_APPEARANCE, DEFAULT_CATEGORIES } from "./types";
 import { buildEmpty, buildSeed } from "./seed";
 import { round2, uid } from "./format";
@@ -335,6 +336,30 @@ export function removeWorker(id: string) {
 
 export function updateSettings(patch: Partial<Settings>) {
   commit((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
+}
+
+// ---------- weekly email ----------
+
+export function updateEmailSettings(patch: Partial<EmailSettings>) {
+  commit((d) => ({
+    ...d,
+    email: { reports: d.email?.reports ?? [], settings: { ...DEFAULT_EMAIL_SETTINGS, ...d.email?.settings, ...patch } },
+  }));
+}
+
+/** Saves edits to one week's draft (or marks it sent). */
+export function saveWeeklyReport(weekStart: string, patch: Partial<Omit<WeeklyReport, "weekStart">>) {
+  commit((d) => {
+    const reports = d.email?.reports ?? [];
+    const current = reports.find((r) => r.weekStart === weekStart) ?? { weekStart };
+    return {
+      ...d,
+      email: {
+        settings: { ...DEFAULT_EMAIL_SETTINGS, ...d.email?.settings },
+        reports: [{ ...current, ...patch }, ...reports.filter((r) => r.weekStart !== weekStart)],
+      },
+    };
+  });
 }
 
 /** Saves a company logo (resized PNG, kept small for on-device storage). */

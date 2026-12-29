@@ -47,6 +47,8 @@ export const {
   updateWorker,
   removeWorker,
   updateSettings,
+  updateEmailSettings,
+  saveWeeklyReport,
   setLogo,
   removeLogo,
   addCategory,
