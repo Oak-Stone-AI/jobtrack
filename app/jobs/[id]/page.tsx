@@ -229,7 +229,7 @@ export default function JobDetailPage() {
               className={`${inputClass} flex-1 text-xl font-bold`}
               inputMode="decimal"
               value={priceDraft}
-              onChange={(e) => setPriceDraft(e.target.value)}
+              onChange={(e) => setPriceDraft(e.target.value.replace(/\s/g, ""))}
               autoFocus
             />
             <Button type="submit">Save</Button>

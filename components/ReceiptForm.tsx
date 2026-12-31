@@ -147,7 +147,7 @@ export function ReceiptForm({
               className={`${inputClass} text-xl font-bold`}
               inputMode="decimal"
               value={total}
-              onChange={(e) => setTotal(e.target.value)}
+              onChange={(e) => setTotal(e.target.value.replace(/\s/g, ""))}
               placeholder="0.00"
             />
           )}
@@ -193,7 +193,7 @@ export function ReceiptForm({
                   className={`${inputClass} w-28! flex-none text-right`}
                   inputMode="decimal"
                   value={l.amount}
-                  onChange={(e) => updateLine(i, { amount: e.target.value })}
+                  onChange={(e) => updateLine(i, { amount: e.target.value.replace(/\s/g, "") })}
                   placeholder="0.00"
                 />
                 <select

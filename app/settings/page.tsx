@@ -456,7 +456,7 @@ function WorkerForm({
     >
       <Field label="Name">{(id) => <input id={id} className={inputClass} value={name} onChange={(e) => setName(e.target.value)} autoFocus />}</Field>
       <Field label="Hourly rate ($)" hint={initial ? "A new rate applies to hours logged from now on." : undefined}>
-        {(id) => <input id={id} className={inputClass} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="35" />}
+        {(id) => <input id={id} className={inputClass} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value.replace(/\s/g, ""))} placeholder="35" />}
       </Field>
       {error && <p className="rounded-xl bg-red-50 px-3 py-2.5 font-semibold text-loss">{error}</p>}
       <Button type="submit">Save worker</Button>
@@ -605,7 +605,7 @@ function InviteForm({ onDone }: { onDone: () => void }) {
         {(id) => <input id={id} type="email" autoComplete="off" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} />}
       </Field>
       <Field label="Hourly rate ($)" hint="Used to work out labor cost. They can see their own rate.">
-        {(id) => <input id={id} className={inputClass} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="35" />}
+        {(id) => <input id={id} className={inputClass} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value.replace(/\s/g, ""))} placeholder="35" />}
       </Field>
       {error && <p className="rounded-xl bg-red-50 px-3 py-2.5 font-semibold text-loss">{error}</p>}
       <Button type="submit" disabled={busy}>

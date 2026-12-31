@@ -57,7 +57,8 @@ export function HoursForm({
   const worker = data.workers.find((w) => w.id === workerId);
   // Editing keeps the rate that was used when the hours were logged, unless the worker changes.
   const rate = initial?.rate != null && workerId === initial.workerId ? initial.rate : (worker?.rate ?? 0);
-  const h = Number(hours.replace(",", "."));
+  // Some Android keyboards add a space after "." (like after a sentence): ignore spaces.
+  const h = Number(hours.replace(/\s/g, "").replace(",", "."));
   const validHours = hours.trim() !== "" && Number.isFinite(h) && h > 0 && h <= 24;
 
   function submit(e: React.FormEvent) {
@@ -111,7 +112,7 @@ export function HoursForm({
                 inputMode="decimal"
                 placeholder="0"
                 value={hours}
-                onChange={(e) => setHours(e.target.value)}
+                onChange={(e) => setHours(e.target.value.replace(/\s/g, ""))}
               />
               <span className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-[15px] font-semibold text-muted">hrs</span>
             </div>

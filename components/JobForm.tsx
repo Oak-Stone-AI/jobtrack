@@ -44,7 +44,7 @@ export function JobForm({
       </Field>
       <Field label="Job price ($)">
         {(id) => (
-          <input id={id} className={inputClass} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" />
+          <input id={id} className={inputClass} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value.replace(/\s/g, ""))} placeholder="0.00" />
         )}
       </Field>
       <div className="flex flex-col gap-1.5">
